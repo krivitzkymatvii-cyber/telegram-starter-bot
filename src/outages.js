@@ -1,6 +1,6 @@
 import sharp from "sharp"
 import crypto from "node:crypto"
-import { getSvitloSchedule } from "./svitlo.js"
+import { getVinnytsiaSchedule } from "./vinnytsia.js"
 import { slotsToIntervals, kyivNow, createStaleState, fixStaleDays } from "./schedule.js"
 
 const API_BASE = "https://api-voe-poweron.inneti.net"
@@ -98,7 +98,7 @@ const memo = new Map()
 
 // { slots, intervals, totalHours, url } або null, якщо графік не опублікований
 export async function getSchedule(day, queue, ttl = 60_000, village = null) {
-  if (village?.region === "vinnytsia") return getSvitloSchedule(day, queue, ttl)
+  if (village?.region === "vinnytsia") return getVinnytsiaSchedule(day, queue, ttl)
   const img = await loadDay(day, ttl)
   if (!img) return null
 
