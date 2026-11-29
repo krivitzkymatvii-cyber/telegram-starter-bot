@@ -9,6 +9,14 @@ export const villages = {
     lat: 50.91,
     lon: 25.27,
   },
+  vinnytsia: {
+    name: "Вінниця, вул. Міклера 34 (протитуберкульозна лікарня, корпус 1)",
+    short: "Вінниця",
+    queue: "2.2",
+    region: "vinnytsia", // графік із svitlo.live, а не з Волиньобленерго
+    lat: 49.2331,
+    lon: 28.4682,
+  },
 }
 
 export const villageIds = Object.keys(villages)

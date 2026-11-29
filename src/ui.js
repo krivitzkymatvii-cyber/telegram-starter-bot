@@ -60,9 +60,9 @@ export function statusFromSlots(todaySlots, tomorrowSlots, minutes) {
 }
 
 async function liveStatus(village) {
-  const today = await getSchedule("today", village.queue)
+  const today = await getSchedule("today", village.queue, undefined, village)
   if (!today) return "ℹ️ Графік на сьогодні ще не опублікований"
-  const tomorrow = await getSchedule("tomorrow", village.queue).catch(() => null)
+  const tomorrow = await getSchedule("tomorrow", village.queue, undefined, village).catch(() => null)
   return statusFromSlots(today.slots, tomorrow?.slots, kyivNow().minutes)
 }
 

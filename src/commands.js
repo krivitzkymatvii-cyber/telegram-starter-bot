@@ -114,7 +114,7 @@ async function showDay(ctx, id, day) {
   const subscribed = subscribedIds(ctx.chat.id).includes(id)
 
   try {
-    const sched = await getSchedule(day, v.queue)
+    const sched = await getSchedule(day, v.queue, undefined, v)
 
     if (!sched) {
       await ctx.reply(
@@ -143,12 +143,12 @@ async function showNow(ctx, id) {
   const v = villages[id]
 
   try {
-    const today = await getSchedule("today", v.queue)
+    const today = await getSchedule("today", v.queue, undefined, v)
     if (!today) {
       await ctx.reply("ℹ️ Графік на сьогодні ще не опублікований.")
       return
     }
-    const tomorrow = await getSchedule("tomorrow", v.queue)
+    const tomorrow = await getSchedule("tomorrow", v.queue, undefined, v)
     await ctx.reply(buildNowMessage({ village: v, today, tomorrow }), {
       reply_markup: villageMenu(id, subscribedIds(ctx.chat.id).includes(id)),
     })
@@ -162,7 +162,7 @@ async function showStats(ctx, id) {
   const v = villages[id]
 
   try {
-    const today = await getSchedule("today", v.queue)
+    const today = await getSchedule("today", v.queue, undefined, v)
     if (today) recordStats(v.queue, kyivNow().dayNum, today.totalHours)
   } catch (error) {
     console.error("[stats] error:", error)

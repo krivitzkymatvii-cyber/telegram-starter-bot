@@ -161,8 +161,8 @@ export async function runVillage({ chat, villageId, now, sched, deliver }) {
   const village = villages[villageId]
   if (!village || !chat.subs?.[villageId]) return
 
-  const today = await sched("today", village.queue)
-  const tomorrow = await sched("tomorrow", village.queue)
+  const today = await sched("today", village.queue, village)
+  const tomorrow = await sched("tomorrow", village.queue, village)
   if (today) recordStats(village.queue, now.dayNum, today.totalHours)
 
   const msgs = await processVillage({
@@ -208,12 +208,12 @@ export function startScheduler(api) {
       const now = kyivNow()
       const cache = new Map()
 
-      const sched = async (day, queue) => {
-        const k = `${day}:${queue}`
+      const sched = async (day, queue, village) => {
+        const k = `${day}:${queue}:${village?.region || "voe"}`
         if (!cache.has(k)) {
           cache.set(
             k,
-            await getSchedule(day, queue, TTL).catch((e) => {
+            await getSchedule(day, queue, TTL, village).catch((e) => {
               console.error("[sched] error:", e?.message || e)
               return null
             })

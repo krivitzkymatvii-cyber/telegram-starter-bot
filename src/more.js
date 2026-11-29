@@ -25,7 +25,7 @@ export function registerMore(bot) {
       for (const id of ids) {
         const v = villages[id]
         for (const [off, day] of [[0, "today"], [1, "tomorrow"]]) {
-          const s = await getSchedule(day, v.queue)
+          const s = await getSchedule(day, v.queue, undefined, v)
           if (s?.intervals?.length) {
             items.push({ village: v, dayNum: dayNum + off, intervals: s.intervals })
           }
