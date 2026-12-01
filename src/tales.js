@@ -1,8 +1,13 @@
-// Казки на ніч. Кнопка «📖 Казка на вечір» з'являється під сповіщенням про вечірнє відключення.
-// Команди: /kazka (випадкова), /kazka 3 (за номером), /kazka список, /kazka Матвій (з побажанням на ніч).
+// Казки на ніч для дітей 5–6 років: 50 оригінальних казок за 9 темами.
+// Кнопка «📖 Казка на вечір» з'являється під сповіщенням про вечірнє відключення.
+// Команди: /kazka (випадкова), /kazka 12, /kazka список, /kazka космос (за темою), /kazka Матвій (з побажанням),
+//          /kazky (вибір за темами кнопками).
 import { ensureChat, save } from "./store.js"
+import {
+  CATEGORIES, KEYWORDS, TECH, SPACE, ANIMALS, FRIENDS, NATURE, FEELINGS, SCHOOL, HEALTH,
+} from "./tales_data.js"
 
-export const TALES = [
+const LIGHT_RAW = [
   {
     title: "Світлячок Лучик",
     text:
@@ -61,6 +66,14 @@ export const TALES = [
   },
 ]
 
+
+export const TALES = [
+  ...LIGHT_RAW.map((t) => ({ cat: "light", ...t })),
+  ...TECH, ...SPACE, ...ANIMALS, ...FRIENDS, ...NATURE, ...FEELINGS, ...SCHOOL, ...HEALTH,
+]
+
+export { CATEGORIES }
+
 // Кличний відмінок лише для відомих або безпечних закінчень; інакше без звертання
 const VOC = { Матвій: "Матвію", Юстинка: "Юстинко", Юстина: "Юстино", Толік: "Толіку", Вова: "Вово", Юля: "Юлю", Надя: "Надю", Надія: "Надіє", Люда: "Людо", Катя: "Катю" }
 
@@ -81,12 +94,22 @@ export function formatTale(i, name) {
   return `📖 ${t.title}\n\n${t.text}\n\n🌙 ${v ? `Солодких снів, ${v}!` : "Солодких снів!"}`
 }
 
-// не повторюємо останню казку в чаті
-export function nextIndex(chat) {
+// Номери казок категорії (індекси в TALES)
+export const indexesOf = (catId) => TALES.map((t, i) => (t.cat === catId ? i : -1)).filter((i) => i >= 0)
+
+// Знаходить тему за словом: /kazka космос
+export function categoryByWord(word) {
+  const w = String(word || "").toLowerCase().replace(/[’ʼ`]/g, "'")
+  return CATEGORIES.find((c) => (KEYWORDS[c.id] || []).some((k) => k.replace(/[’ʼ`]/g, "'") === w))?.id || null
+}
+
+// не повторюємо останню казку в чаті; можна обмежити темою
+export function nextIndex(chat, catId) {
+  const pool = catId ? indexesOf(catId) : TALES.map((_, i) => i)
   let i
   do {
-    i = Math.floor(Math.random() * TALES.length)
-  } while (TALES.length > 1 && i === chat.lastTale)
+    i = pool[Math.floor(Math.random() * pool.length)]
+  } while (pool.length > 1 && i === chat.lastTale)
   return i
 }
 
@@ -98,21 +121,68 @@ export function wantsTaleButton(ev) {
   return (h >= 17 || h < 5) && ev.e - ev.s >= 60
 }
 
+const afterTale = () => ({
+  inline_keyboard: [[
+    { text: "🎲 Ще одну", callback_data: "tale" },
+    { text: "📚 За темами", callback_data: "tale:menu" },
+  ]],
+})
+
+export function menuView() {
+  const rows = []
+  for (let i = 0; i < CATEGORIES.length; i += 2) {
+    rows.push(
+      CATEGORIES.slice(i, i + 2).map((c) => ({
+        text: `${c.icon} ${c.name}`,
+        callback_data: `tale:c:${c.id}`,
+      }))
+    )
+  }
+  rows.push([{ text: "🎲 Випадкова казка", callback_data: "tale" }])
+  return { text: `📚 Казки за темами (${TALES.length})\n\nОберіть тему:`, kb: { inline_keyboard: rows } }
+}
+
+export function categoryView(catId) {
+  const c = CATEGORIES.find((x) => x.id === catId)
+  if (!c) return menuView()
+  const rows = indexesOf(catId).map((i) => [{ text: TALES[i].title, callback_data: `tale:t:${i}` }])
+  rows.push([{ text: "⬅️ Теми", callback_data: "tale:menu" }])
+  return { text: `${c.icon} ${c.name}\n\nОберіть казку:`, kb: { inline_keyboard: rows } }
+}
+
+export function listText() {
+  return (
+    "📚 Усі казки:\n\n" +
+    CATEGORIES.map(
+      (c) =>
+        `${c.icon} ${c.name}\n` +
+        indexesOf(c.id).map((i) => `${i + 1}. ${TALES[i].title}`).join("\n")
+    ).join("\n\n") +
+    "\n\nОберіть: /kazka 12 або /kazky"
+  )
+}
+
 async function sendTale(ctx, argText) {
   const chat = ensureChat(ctx.chat.id)
   const arg = (argText || "").trim()
 
-  if (/^(список|list)$/i.test(arg)) {
-    return ctx.reply("📚 Казки:\n\n" + TALES.map((t, i) => `${i + 1}. ${t.title}`).join("\n") + "\n\nОберіть: /kazka 3")
+  if (/^(список|list)$/i.test(arg)) return ctx.reply(listText())
+  if (/^(теми|меню|menu)$/i.test(arg)) {
+    const v = menuView()
+    return ctx.reply(v.text, { reply_markup: v.kb })
   }
 
   let i
   let name = ""
   const num = arg.match(/^(\d{1,2})(?:\s+(\S+))?$/)
+  const cat = categoryByWord(arg.split(/\s+/)[0])
 
   if (num && +num[1] >= 1 && +num[1] <= TALES.length) {
     i = +num[1] - 1
     name = num[2] || ""
+  } else if (cat) {
+    i = nextIndex(chat, cat)
+    name = arg.split(/\s+/)[1] || ""
   } else {
     i = nextIndex(chat)
     name = arg
@@ -120,14 +190,49 @@ async function sendTale(ctx, argText) {
 
   chat.lastTale = i
   save()
-  await ctx.reply(formatTale(i, name))
+  await ctx.reply(formatTale(i, name), { reply_markup: afterTale() })
+}
+
+// меню редагується на місці, самі казки приходять новими повідомленнями
+async function showView(ctx, v) {
+  try {
+    await ctx.editMessageText(v.text, { reply_markup: v.kb })
+  } catch (e) {
+    if (/not modified/i.test(e?.description || e?.message || "")) return
+    await ctx.reply(v.text, { reply_markup: v.kb })
+  }
 }
 
 export function registerTales(bot) {
   bot.command("kazka", (ctx) => sendTale(ctx, ctx.match))
 
+  bot.command("kazky", (ctx) => {
+    const v = menuView()
+    return ctx.reply(v.text, { reply_markup: v.kb })
+  })
+
   bot.callbackQuery("tale", async (ctx) => {
     await ctx.answerCallbackQuery()
     await sendTale(ctx, "")
+  })
+
+  bot.callbackQuery("tale:menu", async (ctx) => {
+    await ctx.answerCallbackQuery()
+    await showView(ctx, menuView())
+  })
+
+  bot.callbackQuery(/^tale:c:(\w+)$/, async (ctx) => {
+    await ctx.answerCallbackQuery()
+    await showView(ctx, categoryView(ctx.match[1]))
+  })
+
+  bot.callbackQuery(/^tale:t:(\d{1,2})$/, async (ctx) => {
+    await ctx.answerCallbackQuery()
+    const i = +ctx.match[1]
+    if (!TALES[i]) return
+    const chat = ensureChat(ctx.chat.id)
+    chat.lastTale = i
+    save()
+    await ctx.reply(formatTale(i, ""), { reply_markup: afterTale() })
   })
 }

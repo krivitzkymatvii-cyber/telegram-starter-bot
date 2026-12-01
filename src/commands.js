@@ -218,7 +218,7 @@ export function registerCommands(bot) {
         "/monthly — нагадування про показники й інтернет\n" +
         "/meter — облік електрики (/meter 12345), /tariff — тариф\n" +
         "/gas — облік газу (/gas 1234.567), /gastariff — тариф\n" +
-        "/kazka — казка на ніч\n" +
+        "/kazka — казка на ніч (/kazky — за темами)\n" +
         "/settings — налаштування сповіщень\n" +
         "/remind — нагадування (приклади: /remind)\n" +
         "/reminders — мої нагадування\n" +
@@ -584,6 +584,7 @@ export function registerCommands(bot) {
       { command: "gas", description: "Облік газу: показники, прогноз" },
       { command: "gastariff", description: "Тариф на газ" },
       { command: "kazka", description: "Казка на ніч" },
+      { command: "kazky", description: "Казки за темами (50)" },
       { command: "remind", description: "Створити нагадування" },
       { command: "vr", description: "Нагадування у Viber" },
       { command: "reminders", description: "Мої нагадування" },
