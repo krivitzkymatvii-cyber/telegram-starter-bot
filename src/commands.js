@@ -584,7 +584,7 @@ export function registerCommands(bot) {
       { command: "gas", description: "Облік газу: показники, прогноз" },
       { command: "gastariff", description: "Тариф на газ" },
       { command: "kazka", description: "Казка на ніч" },
-      { command: "kazky", description: "Казки за темами (50)" },
+      { command: "kazky", description: "Казки за темами (210)" },
       { command: "remind", description: "Створити нагадування" },
       { command: "vr", description: "Нагадування у Viber" },
       { command: "reminders", description: "Мої нагадування" },

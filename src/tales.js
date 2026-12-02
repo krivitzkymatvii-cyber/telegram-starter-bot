@@ -1,4 +1,4 @@
-// Казки на ніч для дітей 5–6 років: 50 оригінальних казок за 9 темами.
+// Казки на ніч для дітей 5–6 років: 210 оригінальних казок за 12 темами.
 // Кнопка «📖 Казка на вечір» з'являється під сповіщенням про вечірнє відключення.
 // Команди: /kazka (випадкова), /kazka 12, /kazka список, /kazka космос (за темою), /kazka Матвій (з побажанням),
 //          /kazky (вибір за темами кнопками).
@@ -6,6 +6,8 @@ import { ensureChat, save } from "./store.js"
 import {
   CATEGORIES, KEYWORDS, TECH, SPACE, ANIMALS, FRIENDS, NATURE, FEELINGS, SCHOOL, HEALTH,
 } from "./tales_data.js"
+import { MORE_TALES } from "./tales_more.js"
+import { EXTRA_TALES } from "./tales_extra.js"
 
 const LIGHT_RAW = [
   {
@@ -70,6 +72,8 @@ const LIGHT_RAW = [
 export const TALES = [
   ...LIGHT_RAW.map((t) => ({ cat: "light", ...t })),
   ...TECH, ...SPACE, ...ANIMALS, ...FRIENDS, ...NATURE, ...FEELINGS, ...SCHOOL, ...HEALTH,
+  ...MORE_TALES, // нові казки в кінці, щоб старі номери не змінились
+  ...EXTRA_TALES,
 ]
 
 export { CATEGORIES }
@@ -150,23 +154,36 @@ export function categoryView(catId) {
   return { text: `${c.icon} ${c.name}\n\nОберіть казку:`, kb: { inline_keyboard: rows } }
 }
 
-export function listText() {
-  return (
-    "📚 Усі казки:\n\n" +
-    CATEGORIES.map(
-      (c) =>
-        `${c.icon} ${c.name}\n` +
-        indexesOf(c.id).map((i) => `${i + 1}. ${TALES[i].title}`).join("\n")
-    ).join("\n\n") +
-    "\n\nОберіть: /kazka 12 або /kazky"
+// Список ділиться на повідомлення до ~3500 символів (ліміт Telegram 4096)
+export function listParts() {
+  const blocks = CATEGORIES.map(
+    (c) =>
+      `${c.icon} ${c.name}\n` +
+      indexesOf(c.id).map((i) => `${i + 1}. ${TALES[i].title}`).join("\n")
   )
+  const parts = []
+  let cur = `📚 Усі казки (${TALES.length}):\n\n`
+  for (const b of blocks) {
+    if (cur.length + b.length > 3500) {
+      parts.push(cur.trim())
+      cur = ""
+    }
+    cur += b + "\n\n"
+  }
+  parts.push((cur + "Оберіть: /kazka 12 або /kazky").trim())
+  return parts
 }
+
+export const listText = () => listParts().join("\n\n")
 
 async function sendTale(ctx, argText) {
   const chat = ensureChat(ctx.chat.id)
   const arg = (argText || "").trim()
 
-  if (/^(список|list)$/i.test(arg)) return ctx.reply(listText())
+  if (/^(список|list)$/i.test(arg)) {
+    for (const part of listParts()) await ctx.reply(part)
+    return
+  }
   if (/^(теми|меню|menu)$/i.test(arg)) {
     const v = menuView()
     return ctx.reply(v.text, { reply_markup: v.kb })
@@ -174,7 +191,7 @@ async function sendTale(ctx, argText) {
 
   let i
   let name = ""
-  const num = arg.match(/^(\d{1,2})(?:\s+(\S+))?$/)
+  const num = arg.match(/^(\d{1,3})(?:\s+(\S+))?$/)
   const cat = categoryByWord(arg.split(/\s+/)[0])
 
   if (num && +num[1] >= 1 && +num[1] <= TALES.length) {
@@ -226,7 +243,7 @@ export function registerTales(bot) {
     await showView(ctx, categoryView(ctx.match[1]))
   })
 
-  bot.callbackQuery(/^tale:t:(\d{1,2})$/, async (ctx) => {
+  bot.callbackQuery(/^tale:t:(\d{1,3})$/, async (ctx) => {
     await ctx.answerCallbackQuery()
     const i = +ctx.match[1]
     if (!TALES[i]) return
