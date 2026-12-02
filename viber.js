@@ -4,13 +4,14 @@ const VIBER_API = "https://chatapi.viber.com/pa"
 // Канал 1: VIBER_AUTH_TOKEN, VIBER_SUPERADMIN_ID, VIBER_VILLAGES (за замовчуванням dmytrivka)
 // Канал 2: VIBER_AUTH_TOKEN_2, VIBER_SUPERADMIN_ID_2, VIBER_VILLAGES_2 (за замовчуванням pozharky)
 // Канал 3: VIBER_AUTH_TOKEN_3, VIBER_SUPERADMIN_ID_3, VIBER_VILLAGES_3 (за замовчуванням rozhyshche)
-// Канали 4 і 5: так само, але VIBER_VILLAGES_4/5 треба задати самому.
-// Тривоги: канал 1 і будь-який канал, де є село rozhyshche, отримують їх за замовчуванням;
+// Канал 4: VIBER_AUTH_TOKEN_4, VIBER_SUPERADMIN_ID_4, VIBER_VILLAGES_4 (за замовчуванням vinnytsia: Вінниця)
+// Канал 5: VIBER_AUTH_TOKEN_5, VIBER_SUPERADMIN_ID_5, VIBER_VILLAGES_5 (за замовчуванням rozhyshche_nab: Рожище, Набережна)
+// Тривоги: канал 1 і будь-який канал, де є село rozhyshche, отримують їх за замовчуванням (rozhyshche та rozhyshche_nab);
 // решта лише з VIBER_ALARMS_N=on. Вимкнути: VIBER_ALARMS=off / VIBER_ALARMS_N=off.
 // Webhook: VIBER_WEBHOOK_URL (спільний) або VIBER_WEBHOOK_URL_2 для другого каналу.
 const list = (v) => (v || "").split(",").map((x) => x.trim()).filter(Boolean)
 
-const DEFAULT_VILLAGES = { 1: "dmytrivka", 2: "pozharky", 3: "rozhyshche" }
+const DEFAULT_VILLAGES = { 1: "dmytrivka", 2: "pozharky", 3: "rozhyshche", 4: "vinnytsia", 5: "rozhyshche_nab" }
 
 export function viberChannels() {
   const out = []

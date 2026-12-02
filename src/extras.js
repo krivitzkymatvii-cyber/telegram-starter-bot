@@ -88,7 +88,7 @@ async function alarmTick(api) {
     // Решта каналів лише з VIBER_ALARMS_N=on. Вимкнути канал: VIBER_ALARMS=off / VIBER_ALARMS_N=off.
     for (const ch of viberChannels().filter((c) => c.adminId)) {
       const flag = (process.env[`VIBER_ALARMS${ch.n === 1 ? "" : `_${ch.n}`}`] || "").trim().toLowerCase()
-      const byDefault = ch.n === 1 || ch.villages.includes("rozhyshche")
+      const byDefault = ch.n === 1 || ch.villages.some((id) => id.startsWith("rozhyshche"))
       if (flag === "off" || (!byDefault && flag !== "on")) continue
 
       await postViberText(ev.text, ch).catch((e) =>
