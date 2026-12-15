@@ -47,6 +47,7 @@ export async function getSlots(imageBuffer, queue) {
 
 let cache = { at: 0, days: null }
 let inflight = null
+const badLogged = new Set()
 const staleState = createStaleState()
 
 async function refresh() {
@@ -81,9 +82,13 @@ async function refresh() {
     try {
       await sharp(buffer).metadata()
     } catch {
-      console.error(
-        `[sched] ${day}: не зображення (${r.headers.get("content-type")}, ${buffer.length} байт, початок: ${JSON.stringify(buffer.subarray(0, 40).toString("utf8"))}) ${imgUrl}`
-      )
+      if (!badLogged.has(imgUrl)) {
+        if (badLogged.size > 20) badLogged.clear()
+        badLogged.add(imgUrl)
+        console.error(
+          `[sched] ${day}: графік ще не опублікований (не зображення: ${r.headers.get("content-type")}, ${buffer.length} байт, початок: ${JSON.stringify(buffer.subarray(0, 40).toString("utf8"))}) ${imgUrl}`
+        )
+      }
       days[day] = null
       continue
     }
