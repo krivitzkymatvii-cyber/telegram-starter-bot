@@ -76,6 +76,18 @@ async function refresh() {
     if (!r.ok) throw new Error(`Image error: ${r.status}`)
 
     const buffer = Buffer.from(await r.arrayBuffer())
+
+    // ВОЕ іноді віддає не картинку (HTML-заглушку, JSON, порожній файл) — не валимо все, а вважаємо графік неопублікованим
+    try {
+      await sharp(buffer).metadata()
+    } catch {
+      console.error(
+        `[sched] ${day}: не зображення (${r.headers.get("content-type")}, ${buffer.length} байт, початок: ${JSON.stringify(buffer.subarray(0, 40).toString("utf8"))}) ${imgUrl}`
+      )
+      days[day] = null
+      continue
+    }
+
     days[day] = {
       url: imgUrl,
       buffer,
