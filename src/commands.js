@@ -16,7 +16,6 @@ import { startExtras } from "./extras.js"
 import { registerMore } from "./more.js"
 import { registerMonthly } from "./monthly.js"
 import { registerMeter } from "./meter.js"
-import { registerCounter } from "./counter.js"
 import { registerTales } from "./tales.js"
 import { captureCommands, registerUI, startHub, showHome } from "./ui.js"
 import { PLACE, health } from "./alarm.js"
@@ -24,6 +23,7 @@ import { historyFor } from "./dates.js"
 import { getNews, newsConfigured } from "./news.js"
 import { viberEnabled } from "../viber.js"
 import { kyivNow, fmtTime, fmtDur } from "./schedule.js"
+import { registerFamily } from "./family.js"
 import { safeSend } from "./send.js"
 import { startScheduler } from "./scheduler.js"
 
@@ -203,6 +203,8 @@ export function registerCommands(bot) {
     await next()
   })
 
+  registerFamily(bot) // перед /start: обробляє запрошення в гру
+
   bot.command("start", (ctx) => startHub(ctx))
 
   bot.command("help", (ctx) =>
@@ -219,7 +221,6 @@ export function registerCommands(bot) {
         "/monthly — нагадування про показники й інтернет\n" +
         "/meter — облік електрики (/meter 12345), /tariff — тариф\n" +
         "/gas — облік газу (/gas 1234.567), /gastariff — тариф\n" +
-        "/count — лічильник днів (/count 25, /count +1)\n" +
         "/kazka — казка на ніч (/kazky — за темами)\n" +
         "/settings — налаштування сповіщень\n" +
         "/remind — нагадування (приклади: /remind)\n" +
@@ -240,7 +241,6 @@ export function registerCommands(bot) {
   registerMore(bot)
   registerMonthly(bot)
   registerMeter(bot)
-  registerCounter(bot)
   registerTales(bot)
   bot.command("today", (ctx) => forSubscribed(ctx, (c, id) => showDay(c, id, "today")))
   bot.command("tomorrow", (ctx) => forSubscribed(ctx, (c, id) => showDay(c, id, "tomorrow")))
@@ -586,7 +586,6 @@ export function registerCommands(bot) {
       { command: "tariff", description: "Тариф на електрику" },
       { command: "gas", description: "Облік газу: показники, прогноз" },
       { command: "gastariff", description: "Тариф на газ" },
-      { command: "count", description: "Лічильник днів: +1, задати число" },
       { command: "kazka", description: "Казка на ніч" },
       { command: "kazky", description: "Казки за темами (210)" },
       { command: "remind", description: "Створити нагадування" },
@@ -600,6 +599,11 @@ export function registerCommands(bot) {
       { command: "riddle", description: "Загадка" },
       { command: "proverb", description: "Прислів'я" },
       { command: "history", description: "Цього дня в історії" },
+      { command: "pet", description: "Бараболька" },
+      { command: "capsule", description: "Капсула часу" },
+      { command: "detective", description: "Сімейний детектив" },
+      { command: "guess", description: "Хто це сказав (у групі)" },
+      { command: "card", description: "Листівка" },
       { command: "news", description: "Останні новини" },
       { command: "settings", description: "Налаштування сповіщень" },
       { command: "help", description: "Допомога" },
