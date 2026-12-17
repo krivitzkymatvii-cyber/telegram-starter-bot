@@ -6,6 +6,7 @@ import { getSchedule } from "./outages.js"
 import { getWeatherText } from "./weather.js"
 import { ensureChat, subscribe, unsubscribe, save, getAlarm } from "./store.js"
 import { kyivNow, fmtTime, fmtDur, currentStatus } from "./schedule.js"
+import { appUrl } from "./miniapp.js"
 
 const withTimeout = (p, ms) =>
   Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))])
@@ -51,7 +52,7 @@ async function liveStatus(village) {
   return statusFromSlots(today.slots, tomorrow?.slots, kyivNow().minutes)
 }
 
-export async function homeView(chat) {
+export async function homeView(chat, isPrivate = false) {
   const vid = currentVillage(chat)
   const v = villages[vid]
   const subscribed = (chat.villages || []).includes(vid)
@@ -96,6 +97,16 @@ export async function homeView(chat) {
     .row()
     .text(subscribed ? "🔕 Вимкнути сповіщення" : "🔔 Підписатися", "ui:sub")
     .text("⚙️ Налаштування", "st:open")
+
+  // Mini App: кнопка web_app працює лише в приватному чаті
+  if (isPrivate) {
+    try {
+      const url = await withTimeout(appUrl(chat), 4000)
+      if (url) kb.row().webApp("📱 Застосунок", url)
+    } catch {
+      // без застосунку меню все одно працює
+    }
+  }
 
   return { text, kb }
 }
@@ -161,7 +172,7 @@ async function render(ctx, view, edit) {
 
 export async function showHome(ctx, edit = false) {
   const chat = ensureChat(ctx.chat.id)
-  await render(ctx, await homeView(chat), edit)
+  await render(ctx, await homeView(chat, ctx.chat.type === "private"), edit)
 }
 
 export async function startHub(ctx) {

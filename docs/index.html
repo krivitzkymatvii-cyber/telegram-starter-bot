@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>Світло</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{
+  --bg:#f4f6f8; --card:#fff; --text:#16202a; --muted:#6b7785; --accent:#2f80ed;
+  --on:#2fb35e; --off:#e5484d; --track:#e6eaee; --soft:rgba(127,127,127,.12);
+}
+@media (prefers-color-scheme:dark){
+  :root{--bg:#10151b; --card:#1a222b; --text:#eef2f6; --muted:#93a0ae; --track:#2a3541;}
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--tg-theme-secondary-bg-color,var(--bg));color:var(--tg-theme-text-color,var(--text));
+  font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:12px 12px calc(24px + env(safe-area-inset-bottom))}
+.card{background:var(--tg-theme-bg-color,var(--card));border-radius:18px;padding:16px;margin-bottom:12px}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:10px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none;border:0;border-radius:999px;padding:8px 14px;font:inherit;font-size:14px;
+  background:var(--tg-theme-bg-color,var(--card));color:var(--tg-theme-text-color,var(--text))}
+.tab.on{background:var(--tg-theme-button-color,var(--accent));color:var(--tg-theme-button-text-color,#fff)}
+.hero{display:flex;align-items:center;gap:14px}
+.dot{width:16px;height:16px;border-radius:50%;flex:none;box-shadow:0 0 0 6px var(--soft)}
+.hero h1{margin:0;font-size:22px}
+.hero p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.seg{display:flex;background:var(--soft);border-radius:12px;padding:3px;margin:0 auto 8px;width:max-content}
+.seg button{border:0;background:none;color:inherit;font:inherit;font-size:14px;padding:6px 16px;border-radius:10px}
+.seg button.on{background:var(--tg-theme-bg-color,var(--card));box-shadow:0 1px 3px rgba(0,0,0,.15)}
+svg{display:block;margin:0 auto;max-width:100%}
+.legend{display:flex;justify-content:center;gap:16px;color:var(--muted);font-size:13px;margin-top:6px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.rows{margin-top:10px}
+.row{display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid var(--soft);font-size:15px}
+.row span:last-child{color:var(--muted)}
+h2{margin:0 0 4px;font-size:16px}
+.sub{color:var(--muted);font-size:13px;margin:0 0 10px}
+.bars{display:flex;align-items:flex-end;gap:4px;height:110px}
+.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;min-width:0}
+.bar b{width:100%;border-radius:5px 5px 2px 2px;background:var(--tg-theme-button-color,var(--accent));min-height:3px}
+.bar.none b{background:var(--track)}
+.bar.today b{background:var(--off)}
+.bar small{font-size:10px;color:var(--muted);margin-top:3px}
+.foot{text-align:center;color:var(--muted);font-size:12px;margin-top:4px}
+.stale{background:#ffb02033;border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px}
+.empty{text-align:center;color:var(--muted);padding:28px 8px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+const tg = window.Telegram?.WebApp
+try { tg?.ready(); tg?.expand() } catch {}
+
+const $ = (s) => document.querySelector(s)
+const pad = (n) => String(n).padStart(2, "0")
+const fmt = (m) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`
+const dur = (m) => (m >= 60 ? `${Math.floor(m / 60)} год${m % 60 ? " " + (m % 60) + " хв" : ""}` : `${m} хв`)
+
+// ---- дані з посилання ----
+function load() {
+  try {
+    const raw = new URLSearchParams(location.search).get("d")
+    if (!raw) return null
+    const b = atob(raw.replace(/-/g, "+").replace(/_/g, "/"))
+    return JSON.parse(new TextDecoder().decode(Uint8Array.from(b, (c) => c.charCodeAt(0))))
+  } catch { return null }
+}
+const data = load()
+
+const bits = (hex) => hex && hex.length === 12
+  ? Array.from({ length: 48 }, (_, i) => (parseInt(hex[i >> 2], 16) >> (3 - (i & 3))) & 1) : null
+
+function intervals(slots) {
+  const out = []; let s = null
+  slots.forEach((v, i) => {
+    if (v && s === null) s = i
+    if (!v && s !== null) { out.push([s * 30, i * 30]); s = null }
+  })
+  if (s !== null) out.push([s * 30, slots.length * 30])
+  return out
+}
+
+function kyivMinutes() {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Kyiv", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(new Date()).map((x) => [x.type, x.value]))
+  return +p.hour * 60 + +p.minute
+}
+
+let vi = 0, day = 0
+
+function status(v, now) {
+  const t = bits(v.t), m = bits(v.m)
+  if (!t) return { color: "var(--muted)", title: "Графіка ще немає", sub: "Спробуйте пізніше" }
+  const all = m ? [...t, ...m] : t
+  const idx = Math.min(Math.floor(now / 30), all.length - 1)
+  const off = !!all[idx]
+  let change = null
+  for (let i = idx + 1; i < all.length; i++) if (!!all[i] !== off) { change = i * 30; break }
+  if (off) return { color: "var(--off)", title: "Світла немає",
+    sub: change === null ? "За графіком до кінця доби" : `З’явиться о ${fmt(change)}, через ${dur(change - now)}` }
+  return { color: "var(--on)", title: "Світло є",
+    sub: change === null ? "Відключень за графіком більше немає" : `Вимкнуть о ${fmt(change)}, через ${dur(change - now)}` }
+}
+
+function dial(slots, now, showHand) {
+  const S = 300, c = S / 2, R = 128, r = 86
+  const pt = (m, rad) => { const a = (m / 1440) * 2 * Math.PI - Math.PI / 2; return [c + rad * Math.cos(a), c + rad * Math.sin(a)] }
+  let paths = ""
+  slots.forEach((v, i) => {
+    const [x1, y1] = pt(i * 30, R), [x2, y2] = pt(i * 30 + 29.4, R), [x3, y3] = pt(i * 30 + 29.4, r), [x4, y4] = pt(i * 30, r)
+    paths += `<path d="M${x1} ${y1}A${R} ${R} 0 0 1 ${x2} ${y2}L${x3} ${y3}A${r} ${r} 0 0 0 ${x4} ${y4}Z" fill="${v ? "var(--off)" : "var(--on)"}"/>`
+  })
+  let labels = ""
+  for (const h of [0, 6, 12, 18]) { const [x, y] = pt(h * 60, R + 14); labels += `<text x="${x}" y="${y + 4}" text-anchor="middle" font-size="12" fill="var(--muted)">${h}</text>` }
+  let hand = ""
+  if (showHand) { const [x, y] = pt(now, R + 4), [x0, y0] = pt(now, r - 8); hand = `<line x1="${x0}" y1="${y0}" x2="${x}" y2="${y}" stroke="var(--tg-theme-text-color,var(--text))" stroke-width="3" stroke-linecap="round"/><circle cx="${x0}" cy="${y0}" r="5" fill="var(--tg-theme-text-color,var(--text))"/>` }
+  const off = slots.reduce((a, v) => a + (v ? 0.5 : 0), 0)
+  return `<svg viewBox="-10 -10 ${S + 20} ${S + 20}" width="320" role="img" aria-label="Кругова діаграма доби">${paths}${labels}${hand}
+    <text x="${c}" y="${c - 4}" text-anchor="middle" font-size="30" font-weight="700" fill="var(--tg-theme-text-color,var(--text))">${off ? off.toString().replace(".", ",") : "0"} год</text>
+    <text x="${c}" y="${c + 20}" text-anchor="middle" font-size="13" fill="var(--muted)">без світла</text></svg>`
+}
+
+function bars(v) {
+  const max = Math.max(8, ...v.s)
+  const lbl = ["нд", "пн", "вт", "ср", "чт", "пт", "сб"]
+  return v.s.map((h, i) => {
+    const d = new Date((data.d0 + i) * 86400000)
+    const cls = h < 0 ? "none" : i === v.s.length - 1 ? "today" : ""
+    return `<div class="bar ${cls}" title="${h < 0 ? "немає даних" : h + " год"}"><b style="height:${h < 0 ? 3 : (h / max) * 100}%"></b><small>${lbl[d.getUTCDay()]}</small></div>`
+  }).join("")
+}
+
+function render() {
+  const app = $("#app")
+  if (!data || !data.v?.length) {
+    app.innerHTML = `<div class="card empty">Немає даних.<br>Відкрийте застосунок кнопкою в боті: команда /app</div>`
+    return
+  }
+  const v = data.v[vi], now = kyivMinutes()
+  const st = status(v, now)
+  const slots = bits(day === 0 ? v.t : v.m)
+  const ageH = (Date.now() - data.ts) / 3600000
+  const list = slots ? intervals(slots) : []
+  const withData = v.s.filter((h) => h >= 0)
+  const avg = withData.length ? (withData.reduce((a, b) => a + b, 0) / withData.length).toFixed(1).replace(".", ",") : "—"
+
+  app.innerHTML = `
+    ${ageH > 3 ? `<div class="stale">⚠️ Дані зроблені ${Math.floor(ageH)} год тому. Закрийте застосунок і відкрийте кнопкою в боті, щоб оновити.</div>` : ""}
+    <div class="tabs">${data.v.map((x, i) => `<button class="tab ${i === vi ? "on" : ""}" data-v="${i}">${x.n}</button>`).join("")}</div>
+    <div class="card hero"><span class="dot" style="background:${st.color}"></span><div><h1>${st.title}</h1><p>${st.sub} · черга ${v.q}</p></div></div>
+    <div class="card">
+      <div class="seg"><button data-d="0" class="${day === 0 ? "on" : ""}">Сьогодні</button><button data-d="1" class="${day === 1 ? "on" : ""}">Завтра</button></div>
+      ${slots ? dial(slots, now, day === 0) : `<div class="empty">Графік на цей день ще не опублікований</div>`}
+      <div class="legend"><span><i style="background:var(--on)"></i>світло є</span><span><i style="background:var(--off)"></i>відключення</span></div>
+      <div class="rows">${slots ? (list.length ? list.map(([a, b]) => `<div class="row"><span>${fmt(a)} – ${b >= 1440 ? "24:00" : fmt(b)}</span><span>${dur(b - a)}</span></div>`).join("") : `<div class="row"><span>Відключень немає 🎉</span><span></span></div>`) : ""}</div>
+    </div>
+    <div class="card"><h2>Останні 14 днів</h2><p class="sub">Годин без світла на добу · у середньому ${avg}</p><div class="bars">${bars(v)}</div></div>
+    <div class="foot">Дані станом на ${new Date(data.ts).toLocaleTimeString("uk-UA", { timeZone: "Europe/Kyiv", hour: "2-digit", minute: "2-digit" })}</div>`
+
+  app.querySelectorAll("[data-v]").forEach((b) => b.onclick = () => { vi = +b.dataset.v; render() })
+  app.querySelectorAll("[data-d]").forEach((b) => b.onclick = () => { day = +b.dataset.d; render() })
+}
+
+render()
+setInterval(render, 30000)
+</script>
+</body>
+</html>
