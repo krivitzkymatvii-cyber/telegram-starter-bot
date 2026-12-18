@@ -14,6 +14,14 @@ try {
   // файлу ще немає
 }
 
+// резервні копії: повний вміст бази й відновлення з файлу
+export const dumpDb = () => JSON.stringify(db)
+export const getMeta = () => (db.meta ||= {})
+export function restoreDb(obj) {
+  db = { chats: {}, stats: {}, reminders: [], nextId: 1, alarm: null, goverla: null, ...obj }
+  save()
+}
+
 export function save() {
   try {
     fs.mkdirSync(DIR, { recursive: true })

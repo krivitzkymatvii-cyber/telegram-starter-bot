@@ -1,6 +1,7 @@
 // Жартівливі коментарі до сповіщень про відключення, зміни графіка та тривоги.
 // Вимкнути все: JOKES=off. Лише для тривог: ALARM_JOKES=off.
 import { kyivNow } from "./schedule.js"
+import { EXTRA, CRINGE, SPICY } from "./jokes_new.js"
 
 export const jokesEnabled = () =>
   (process.env.JOKES || "").trim().toLowerCase() !== "off"
@@ -235,6 +236,15 @@ const P = {
     "Відбій! Піжама, ковдра й тапочки знову при справах 🧦",
     "Відбій! Сусіди теж вилізли з укриття з тим самим виразом обличчя 😄",
   ],
+}
+
+// додаємо нові жарти до наявних (дублікати не потрапляють)
+const cringe = (process.env.JOKES_CRINGE || "").trim().toLowerCase() !== "off"
+const spicy = (process.env.JOKES_SPICY || "").trim().toLowerCase() === "on" // лагідна лайка: лише за вмиканням
+for (const src of [EXTRA, ...(cringe ? [CRINGE] : []), ...(spicy ? [SPICY] : [])]) {
+  for (const [name, list] of Object.entries(src)) {
+    P[name] = [...new Set([...(P[name] || []), ...list])]
+  }
 }
 
 // Коментарі до повітряної тривоги.

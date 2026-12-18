@@ -25,6 +25,9 @@ import { viberEnabled } from "../viber.js"
 import { kyivNow, fmtTime, fmtDur } from "./schedule.js"
 import { registerFamily } from "./family.js"
 import { registerMiniApp } from "./miniapp.js"
+import { registerTools } from "./tools.js"
+import { registerWordle } from "./wordle.js"
+import { registerStickers } from "./stickers.js"
 import { safeSend } from "./send.js"
 import { startScheduler } from "./scheduler.js"
 
@@ -205,6 +208,9 @@ export function registerCommands(bot) {
   })
 
   registerMiniApp(bot)
+  registerTools(bot)
+  registerWordle(bot)
+  registerStickers(bot)
   registerFamily(bot) // перед /start: обробляє запрошення в гру
 
   bot.command("start", (ctx) => startHub(ctx))
@@ -601,6 +607,9 @@ export function registerCommands(bot) {
       { command: "riddle", description: "Загадка" },
       { command: "proverb", description: "Прислів'я" },
       { command: "history", description: "Цього дня в історії" },
+      { command: "sticker", description: "Наліпка з фото" },
+      { command: "word", description: "Слово дня" },
+      { command: "myid", description: "Мій Telegram ID" },
       { command: "app", description: "Застосунок зі світлом" },
       { command: "pet", description: "Бараболька" },
       { command: "capsule", description: "Капсула часу" },
