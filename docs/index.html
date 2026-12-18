@@ -46,10 +46,21 @@ h2{margin:0 0 4px;font-size:16px}
 .foot{text-align:center;color:var(--muted);font-size:12px;margin-top:4px}
 .stale{background:#ffb02033;border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:12px}
 .empty{text-align:center;color:var(--muted);padding:28px 8px}
+
+.cnt{text-align:center}
+.cnt input{display:block;width:100%;border:0;background:none;color:var(--muted);font:inherit;font-size:14px;text-align:center;margin:0 0 4px;outline:none}
+.cnt .num{font-size:64px;font-weight:700;line-height:1.1;margin:4px 0 12px;font-variant-numeric:tabular-nums}
+.cnt .btns{display:flex;gap:10px}
+.cnt .btns button{flex:1;border:0;border-radius:16px;padding:16px 0;font:inherit;font-size:26px;font-weight:600;
+  background:var(--tg-theme-button-color,var(--accent));color:var(--tg-theme-button-text-color,#fff)}
+.cnt .btns button.minus{background:var(--soft);color:var(--tg-theme-text-color,var(--text))}
+.cnt .btns button:active{transform:scale(.97)}
+.cnt .reset{margin-top:10px;border:0;background:none;color:var(--muted);font:inherit;font-size:13px;padding:6px 10px}
 </style>
 </head>
 <body>
 <div id="app"></div>
+<div id="cnt" class="card cnt"></div>
 <script>
 const tg = window.Telegram?.WebApp
 try { tg?.ready(); tg?.expand() } catch {}
@@ -166,6 +177,52 @@ function render() {
 
 render()
 setInterval(render, 30000)
+
+// ---- лічильник: число, +1 і −1; зберігається в Telegram (CloudStorage) або в браузері ----
+const store = {
+  get(k, cb) {
+    try { if (tg?.CloudStorage) return tg.CloudStorage.getItem(k, (e, v) => cb(e ? null : v)) } catch {}
+    try { cb(localStorage.getItem(k)) } catch { cb(null) }
+  },
+  set(k, v) {
+    try { if (tg?.CloudStorage) return tg.CloudStorage.setItem(k, v) } catch {}
+    try { localStorage.setItem(k, v) } catch {}
+  },
+}
+const counter = { n: 0, label: "Лічильник" }
+let armed = false, armTimer = null
+
+function drawCounter() {
+  const el = $("#cnt")
+  el.innerHTML = `
+    <input id="cl" maxlength="30" value="${counter.label.replace(/"/g, "&quot;")}" aria-label="Назва лічильника">
+    <div class="num" id="cn">${counter.n}</div>
+    <div class="btns"><button class="minus" id="cm" aria-label="Мінус один">−1</button><button id="cp" aria-label="Плюс один">+1</button></div>
+    <button class="reset" id="cr">${armed ? "Точно? Натисніть ще раз" : "Скинути на 0"}</button>`
+  const save = () => store.set("counter", JSON.stringify(counter))
+  const tap = (d) => {
+    counter.n += d
+    $("#cn").textContent = counter.n
+    try { tg?.HapticFeedback?.impactOccurred("light") } catch {}
+    save()
+  }
+  $("#cp").onclick = () => tap(1)
+  $("#cm").onclick = () => tap(-1)
+  $("#cl").oninput = (e) => { counter.label = e.target.value.slice(0, 30); save() }
+  $("#cr").onclick = () => {
+    if (!armed) {
+      armed = true
+      clearTimeout(armTimer)
+      armTimer = setTimeout(() => { armed = false; drawCounter() }, 3000)
+    } else { armed = false; counter.n = 0; save() }
+    drawCounter()
+  }
+}
+store.get("counter", (v) => {
+  try { const o = JSON.parse(v); if (o && Number.isFinite(o.n)) { counter.n = o.n; counter.label = o.label || counter.label } } catch {}
+  drawCounter()
+})
+
 </script>
 </body>
 </html>
