@@ -66,32 +66,62 @@ async function refresh() {
     ["today", "pw_gpv_image_today"],
     ["tomorrow", "pw_gpv_image_tomorrow"],
   ]) {
-    const item = options.find((o) => o.option_key === key)
-    if (!item?.value) {
-      days[day] = null
-      continue
+    // основне поле, а якщо там заглушка «{}», пробуємо інші поля ВОЕ з тим самим днем (на випадок, якщо графік лежить в іншому)
+    const primary = options.find((o) => o.option_key === key)
+    const others = options.filter(
+      (o) =>
+        o !== primary &&
+        /\.(png|jpe?g|webp)(\?|$)/i.test(String(o.value || "")) &&
+        /gpv|image|graph|schedule/i.test(o.option_key) &&
+        o.option_key.includes(day)
+    )
+    let found = null
+    let lastBad = null
+
+    for (const item of [primary, ...others]) {
+      if (!item?.value) continue
+      const imgUrl = new URL(item.value, API_BASE).toString()
+      let r, buffer
+      try {
+        r = await fetch(imgUrl, { signal: AbortSignal.timeout(15000) })
+        if (!r.ok) throw new Error(`Image error: ${r.status}`)
+        buffer = Buffer.from(await r.arrayBuffer())
+      } catch (e) {
+        if (item === primary) throw e // основне поле: помилка, як і раніше
+        continue // запасне поле: просто пропускаємо
+      }
+      try {
+        await sharp(buffer).metadata()
+        found = { imgUrl, buffer }
+        if (item !== primary && !badLogged.has("alt:" + imgUrl)) {
+          badLogged.add("alt:" + imgUrl)
+          console.error(`[sched] ${day}: графік знайдено в запасному полі ${item.option_key}`)
+        }
+        break
+      } catch {
+        lastBad = { imgUrl, buffer, type: r.headers.get("content-type"), key: item.option_key }
+      }
     }
 
-    const imgUrl = new URL(item.value, API_BASE).toString()
-    const r = await fetch(imgUrl, { signal: AbortSignal.timeout(15000) })
-    if (!r.ok) throw new Error(`Image error: ${r.status}`)
-
-    const buffer = Buffer.from(await r.arrayBuffer())
-
-    // ВОЕ іноді віддає не картинку (HTML-заглушку, JSON, порожній файл) — не валимо все, а вважаємо графік неопублікованим
-    try {
-      await sharp(buffer).metadata()
-    } catch {
-      if (!badLogged.has(imgUrl)) {
+    if (!found) {
+      // ВОЕ іноді віддає не картинку (HTML-заглушку, JSON, порожній файл), тож вважаємо графік неопублікованим
+      if (lastBad && !badLogged.has(lastBad.imgUrl)) {
         if (badLogged.size > 20) badLogged.clear()
-        badLogged.add(imgUrl)
+        badLogged.add(lastBad.imgUrl)
+        const related = options
+          .filter((o) => /gpv|image|graph|schedule/i.test(o.option_key))
+          .map((o) => `${o.option_key}=${String(o.value).slice(0, 70)}`)
+          .join(" | ")
         console.error(
-          `[sched] ${day}: графік ще не опублікований (не зображення: ${r.headers.get("content-type")}, ${buffer.length} байт, початок: ${JSON.stringify(buffer.subarray(0, 40).toString("utf8"))}) ${imgUrl}`
+          `[sched] ${day}: графік ще не опублікований (поле ${lastBad.key}: ${lastBad.type}, ${lastBad.buffer.length} байт, початок: ${JSON.stringify(lastBad.buffer.subarray(0, 40).toString("utf8"))}) ${lastBad.imgUrl}`
         )
+        console.error(`[sched] ${day}: усі пов'язані поля API: ${related.slice(0, 900)}`)
       }
       days[day] = null
       continue
     }
+
+    const { imgUrl, buffer } = found
 
     days[day] = {
       url: imgUrl,
