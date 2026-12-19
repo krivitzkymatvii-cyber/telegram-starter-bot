@@ -126,10 +126,21 @@ export function dueEvents(intervals, nowMin, lead, knownLen) {
 }
 
 // Після півночі ВОЕ деякий час віддає у «сьогодні» вчорашню картинку.
-// Така картинка має той самий хеш, що й «сьогодні» минулої доби.
-// Тоді беремо те, що вчора було «завтра». state: { lastToday, carried }
+// Така картинка має той самий файл (адресу), що й «сьогодні» минулої доби.
+// Тоді беремо те, що вчора було «завтра». state: { lastToday, carried, logged }
+// Збіг лише за вмістом (хешем) НЕ означає «не оновили»: два дні поспіль може бути однаковий графік,
+// тому застарілим вважаємо тільки той самий файл: і за адресою, і за вмістом.
 export function createStaleState() {
-  return { lastToday: { dayNum: 0, hash: null }, carried: new Map() }
+  return { lastToday: { dayNum: 0, hash: null, url: null }, carried: new Map(), logged: new Set() }
+}
+
+const sameFile = (a, b) => !!a && !!b && a.hash === b.hash && a.url === b.url
+
+function logOnce(state, key, text) {
+  if (state.logged.has(key)) return
+  if (state.logged.size > 50) state.logged.clear()
+  state.logged.add(key)
+  console.error(text)
 }
 
 export function fixStaleDays(days, dayNum, state) {
@@ -137,17 +148,21 @@ export function fixStaleDays(days, dayNum, state) {
 
   if (out.today) {
     const stale =
-      state.lastToday.hash === out.today.hash && state.lastToday.dayNum < dayNum
+      state.lastToday.hash === out.today.hash &&
+      state.lastToday.url === out.today.url &&
+      state.lastToday.dayNum < dayNum
     if (stale) {
+      logOnce(state, `today:${dayNum}`, `[sched] сьогодні: ВОЕ ще віддає вчорашній файл ${out.today.url}`)
       out.today = state.carried.get(dayNum) || null
     } else {
-      state.lastToday = { dayNum, hash: out.today.hash }
+      state.lastToday = { dayNum, hash: out.today.hash, url: out.today.url }
     }
   }
 
   if (out.tomorrow) {
-    // «завтра» збігається з тим, що вже є справжнім «сьогодні» => ще не оновили
-    if (state.carried.get(dayNum)?.hash === out.tomorrow.hash) {
+    // «завтра» це той самий файл, що вже є справжнім «сьогодні» => ще не оновили
+    if (sameFile(state.carried.get(dayNum), out.tomorrow)) {
+      logOnce(state, `tomorrow:${dayNum}`, `[sched] завтра: ВОЕ ще віддає той самий файл, що й на сьогодні ${out.tomorrow.url}`)
       out.tomorrow = null
     } else {
       state.carried.set(dayNum + 1, out.tomorrow)

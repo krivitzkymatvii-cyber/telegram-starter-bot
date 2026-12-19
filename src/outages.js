@@ -78,6 +78,20 @@ async function refresh() {
     let found = null
     let lastBad = null
 
+    // поле відсутнє або порожнє: ВОЕ прибрало картинку (графік скасовано чи ще не завантажено); раніше це було мовчки
+    if (!primary?.value && !others.length) {
+      const related = options
+        .filter((o) => /gpv|image|graph|schedule/i.test(o.option_key))
+        .map((o) => `${o.option_key}=${JSON.stringify(o.value ?? null).slice(0, 70)}`)
+        .join(" | ")
+      const sig = `empty:${day}:${related}`
+      if (!badLogged.has(sig)) {
+        if (badLogged.size > 20) badLogged.clear()
+        badLogged.add(sig)
+        console.error(`[sched] ${day}: поле ${key} ${primary ? "порожнє" : "відсутнє"} в API. Усі пов'язані поля: ${related.slice(0, 900)}`)
+      }
+    }
+
     for (const item of [primary, ...others]) {
       if (!item?.value) continue
       const imgUrl = new URL(item.value, API_BASE).toString()
